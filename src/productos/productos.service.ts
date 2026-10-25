@@ -34,7 +34,16 @@ import * as ExcelJS from 'exceljs';
 import { Producto, Lente, Stock, Montura, LentePrecio } from './entities';
 import { Sede } from '../sedes/entities/sede.entity';
 import { buildStockSeed } from '../seeds';
-import { Codigos, TipoProducto, FormaFacial, SexoMontura, ClasificacionMonturas, ClasificacionAccesorios, CHUNK_SIZE, EstadoInventario } from '../common/constants';
+import {
+  Codigos,
+  TipoProducto,
+  FormaFacial,
+  SexoMontura,
+  ClasificacionMonturas,
+  ClasificacionAccesorios,
+  CHUNK_SIZE,
+  EstadoInventario,
+} from '../common/constants';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Accesorio } from './entities/accesorio.entity';
 import { ActualizarStockProductosDto } from './dto/update-stock-productos';
@@ -94,7 +103,7 @@ export class ProductosService {
     @InjectRepository(Montura)
     private readonly monturaRepository: Repository<Montura>,
     private readonly kardexService: KardexService,
-  ) { }
+  ) {}
 
   // ========================================================================================================
   // ========================================================================================================
@@ -151,7 +160,11 @@ export class ProductosService {
     return {
       precioCalculado,
       sedes: data.map((item) => {
-        const itemPrices = priceMap.get(item.sede.id) || { p1: 0, p2: 0, p3: 0 };
+        const itemPrices = priceMap.get(item.sede.id) || {
+          p1: 0,
+          p2: 0,
+          p3: 0,
+        };
         return {
           id: item.sede.id,
           nombre: item.sede.nombre,
@@ -223,9 +236,11 @@ export class ProductosService {
 
   // [RN-004] Retorna productos activos con stock > 0 no actualizados en el día (corte 00:00 UTC-5 Perú)
   async obtenerProductosNoActualizados(idSede: number, tipoProducto: string) {
-    const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date());
+    const hoy = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Lima',
+    }).format(new Date());
     const inicioHoy = new Date(`${hoy}T00:00:00.000-05:00`);
-    console.log(inicioHoy, ' ""----------')
+    console.log(inicioHoy, ' ""----------');
     const productos = await this.dataSource.getRepository(Producto).find({
       where: {
         sedeId: Number(idSede),
@@ -256,7 +271,7 @@ export class ProductosService {
         sedeId: Number(idSede),
         tipo: tipoProducto,
         activo: true,
-        cantidad: MoreThan(0),
+        // cantidad: MoreThan(0),
       },
       relations: ['montura', 'accesorio'],
       order: {
@@ -282,30 +297,32 @@ export class ProductosService {
         // Datos comunes
         stock: producto.cantidad,
         fechaInventario: producto.fechaInventario,
-        estadoInventario: inventariadoHoy ? EstadoInventario.INVENTARIADO : EstadoInventario.PENDIENTE,
+        estadoInventario: inventariadoHoy
+          ? EstadoInventario.INVENTARIADO
+          : EstadoInventario.PENDIENTE,
 
         // Datos de montura o accesorio
         monturaId: producto.monturaId,
         accesorioId: producto.accesorioId,
 
         nombre: esMontura
-          ? producto.montura?.marca ?? ''
-          : producto.accesorio?.nombre ?? '',
+          ? (producto.montura?.marca ?? '')
+          : (producto.accesorio?.nombre ?? ''),
 
         codigo: esMontura
-          ? producto.montura?.codigo ?? ''
-          : producto.accesorio?.codigoAccesorio ?? '',
+          ? (producto.montura?.codigo ?? '')
+          : (producto.accesorio?.codigoAccesorio ?? ''),
 
-        material: esMontura ? producto.montura?.material ?? '' : '',
-        talla: esMontura ? producto.montura?.talla ?? '' : '',
+        material: esMontura ? (producto.montura?.material ?? '') : '',
+        talla: esMontura ? (producto.montura?.talla ?? '') : '',
 
         color: esMontura
-          ? producto.montura?.color ?? ''
-          : producto.accesorio?.color ?? '',
+          ? (producto.montura?.color ?? '')
+          : (producto.accesorio?.color ?? ''),
 
         clasificacion: esMontura
-          ? producto.montura?.clasificacion ?? ''
-          : producto.accesorio?.clasificacion ?? '',
+          ? (producto.montura?.clasificacion ?? '')
+          : (producto.accesorio?.clasificacion ?? ''),
       };
     });
   }
@@ -367,12 +384,7 @@ export class ProductosService {
       const bulk: Partial<Stock>[] = [];
 
       for (const sede of sedes) {
-        bulk.push(
-          ...buildStockSeed(
-            lente.id,
-            sede.id,
-          ),
-        );
+        bulk.push(...buildStockSeed(lente.id, sede.id));
       }
 
       for (let i = 0; i < bulk.length; i += CHUNK_SIZE) {
@@ -413,7 +425,8 @@ export class ProductosService {
     const sedeIdFinal = sedeId;
 
     // Query 1: todos los lentes activos con precios de esa sede y nombre de kit
-    const lentesRaw = await this.lenteRepository.createQueryBuilder('lente')
+    const lentesRaw = await this.lenteRepository
+      .createQueryBuilder('lente')
       .leftJoin(
         LentePrecio,
         'lp',
@@ -449,11 +462,11 @@ export class ProductosService {
     );
 
     const ventasMap = new Map<number, number>(
-      ventasRaw.map(v => [Number(v.lenteId), Number(v.totalVendido)]),
+      ventasRaw.map((v) => [Number(v.lenteId), Number(v.totalVendido)]),
     );
 
     return lentesRaw
-      .map(item => ({
+      .map((item) => ({
         id: item.id,
         kitId: item.kitId,
         nombreKit: item.nombreKit,
@@ -471,7 +484,6 @@ export class ProductosService {
       .sort((a, b) => b.totalVendido - a.totalVendido);
   }
 
-
   async actualizarLente(id: number, dto: UpdateLenteDto) {
     try {
       const lente = await this.lenteRepository.findOne({
@@ -482,7 +494,14 @@ export class ProductosService {
         throw new NotFoundException({ message: 'Lente no encontrado' });
       }
 
-      const { sedeId, precio_serie1, precio_serie2, precio_serie3, kitId, ...restDto } = dto;
+      const {
+        sedeId,
+        precio_serie1,
+        precio_serie2,
+        precio_serie3,
+        kitId,
+        ...restDto
+      } = dto;
 
       // Actualizo tabla Lente_Precio
       const lpRepo = this.dataSource.getRepository(LentePrecio);
@@ -491,10 +510,12 @@ export class ProductosService {
       });
 
       if (!lp) {
-        throw new NotFoundException({ message: 'Registro de precio/kit no encontrado para esta sede' });
+        throw new NotFoundException({
+          message: 'Registro de precio/kit no encontrado para esta sede',
+        });
       }
 
-      console.log('kit id destructurado -----> ', kitId)
+      console.log('kit id destructurado -----> ', kitId);
 
       const updateData: any = {};
       if (precio_serie1 !== undefined) updateData.precio_serie1 = precio_serie1;
@@ -554,13 +575,19 @@ export class ProductosService {
     }
   }
 
-  async buscarLente(sedeId: number, busqueda?: string, limite = 50, desplazamiento = 0) {
-    const query = this.lenteRepository.createQueryBuilder('lente')
+  async buscarLente(
+    sedeId: number,
+    busqueda?: string,
+    limite = 50,
+    desplazamiento = 0,
+  ) {
+    const query = this.lenteRepository
+      .createQueryBuilder('lente')
       .leftJoin(
         LentePrecio,
         'lp',
         'lp.lenteId = lente.id AND lp.sedeId = :sedeId',
-        { sedeId }
+        { sedeId },
       )
       .select([
         'lente.id AS id',
@@ -575,13 +602,20 @@ export class ProductosService {
       ]);
 
     if (busqueda) {
-      query.where('lente.marca ILIKE :busqueda OR lente.material ILIKE :busqueda', {
-        busqueda: `%${busqueda}%`,
-      });
+      query.where(
+        'lente.marca ILIKE :busqueda OR lente.material ILIKE :busqueda',
+        {
+          busqueda: `%${busqueda}%`,
+        },
+      );
     }
 
     const [lentesRaw, total] = await Promise.all([
-      query.orderBy('lente.marca', 'ASC').take(limite).skip(desplazamiento).getRawMany(),
+      query
+        .orderBy('lente.marca', 'ASC')
+        .take(limite)
+        .skip(desplazamiento)
+        .getRawMany(),
       query.getCount(),
     ]);
 
@@ -599,7 +633,6 @@ export class ProductosService {
 
     return { total, lentes };
   }
-
 
   async getStockForLenteAndSede(lenteId: number, sedeId: number) {
     //Verifico que el lente exista y ademas obtengo el productoID del mismo
@@ -707,18 +740,20 @@ export class ProductosService {
   async crearMontura(datosParaCrearMonturaDto: DatosParaCrearMonturaDto) {
     return this.dataSource.transaction(async (manager) => {
       // 1. Crear el registro único en el catálogo de monturas
-      const montura = await manager.save(manager.create(Montura, {
-        codigo: datosParaCrearMonturaDto.codigo,
-        codigoMontura: datosParaCrearMonturaDto.codigoMontura,
-        marca: datosParaCrearMonturaDto.marca,
-        material: datosParaCrearMonturaDto.material,
-        talla: datosParaCrearMonturaDto.talla,
-        color: datosParaCrearMonturaDto.color,
-        formaFacial: datosParaCrearMonturaDto.formaFacial,
-        sexo: datosParaCrearMonturaDto.sexo,
-        clasificacion: datosParaCrearMonturaDto.clasificacion ?? '',
-        imagenUrl: datosParaCrearMonturaDto.imagenUrl,
-      }));
+      const montura = await manager.save(
+        manager.create(Montura, {
+          codigo: datosParaCrearMonturaDto.codigo,
+          codigoMontura: datosParaCrearMonturaDto.codigoMontura,
+          marca: datosParaCrearMonturaDto.marca,
+          material: datosParaCrearMonturaDto.material,
+          talla: datosParaCrearMonturaDto.talla,
+          color: datosParaCrearMonturaDto.color,
+          formaFacial: datosParaCrearMonturaDto.formaFacial,
+          sexo: datosParaCrearMonturaDto.sexo,
+          clasificacion: datosParaCrearMonturaDto.clasificacion ?? '',
+          imagenUrl: datosParaCrearMonturaDto.imagenUrl,
+        }),
+      );
 
       // 2. Inicializar stock en todas las sedes (cantidad 0, con los precios base)
       const sedes = await manager.find(Sede);
@@ -727,16 +762,22 @@ export class ProductosService {
         manager.create(Producto, {
           nombre: datosParaCrearMonturaDto.marca,
           tipo: TipoProducto.MONTURA,
-          cantidad: (sede.id === datosParaCrearMonturaDto.sedeId) ? (Number(datosParaCrearMonturaDto.cantidad) || 0) : 0,
+          cantidad:
+            sede.id === datosParaCrearMonturaDto.sedeId
+              ? Number(datosParaCrearMonturaDto.cantidad) || 0
+              : 0,
           sedeId: sede.id,
           ubicacion: '',
           precioCompra: datosParaCrearMonturaDto.precioCompra,
           precioVenta: datosParaCrearMonturaDto.precioVenta,
           monturaId: montura.id,
-        })
+        }),
       );
 
-      const productosGuardados = await manager.save(Producto, productosParaGuardar);
+      const productosGuardados = await manager.save(
+        Producto,
+        productosParaGuardar,
+      );
 
       for (const prodSaved of productosGuardados) {
         if (prodSaved.cantidad > 0) {
@@ -793,7 +834,8 @@ export class ProductosService {
   }
 
   async obtenerMonturas(sedeId: number) {
-    const productos = await this.dataSource.getRepository(Producto)
+    const productos = await this.dataSource
+      .getRepository(Producto)
       .createQueryBuilder('producto')
       .innerJoinAndSelect('producto.montura', 'montura')
       .innerJoinAndSelect('producto.sede', 'sede')
@@ -807,8 +849,14 @@ export class ProductosService {
     return productos.map((p) => this.mapProductoAMontura(p));
   }
 
-  async buscarMontura(sedeId: number, busqueda?: string, limite = 50, desplazamiento = 0) {
-    const queryBuilder = this.dataSource.getRepository(Producto)
+  async buscarMontura(
+    sedeId: number,
+    busqueda?: string,
+    limite = 50,
+    desplazamiento = 0,
+  ) {
+    const queryBuilder = this.dataSource
+      .getRepository(Producto)
       .createQueryBuilder('producto')
       .innerJoinAndSelect('producto.montura', 'montura')
       .where('producto.sedeId = :sedeId', { sedeId })
@@ -838,7 +886,10 @@ export class ProductosService {
       .skip(desplazamiento)
       .getManyAndCount();
 
-    return { total, monturas: productos.map((p) => this.mapProductoAMontura(p)) };
+    return {
+      total,
+      monturas: productos.map((p) => this.mapProductoAMontura(p)),
+    };
   }
 
   async obtenerMonturaPorId(id: number) {
@@ -882,8 +933,7 @@ export class ProductosService {
           codigoExacto: termino,
         },
       );
-    }
-    else {
+    } else {
       queryBuilder.andWhere(
         '(montura.codigo ILIKE :busqueda OR montura.codigoMontura ILIKE :busqueda OR montura.marca ILIKE :busqueda OR montura.material ILIKE :busqueda)',
         { busqueda: `%${termino}%` },
@@ -937,11 +987,23 @@ export class ProductosService {
           throw new NotFoundException({ message: 'Producto no encontrado' });
         }
 
-        const { ubicacion, cantidad, productoId, precioCompra, precioVenta, ...datosMontura } = updateMonturaDto;
+        const {
+          ubicacion,
+          cantidad,
+          productoId,
+          precioCompra,
+          precioVenta,
+          ...datosMontura
+        } = updateMonturaDto;
 
         try {
           await monturaRepo.update(producto.montura.id, datosMontura);
-          await productoRepo.update(id, { cantidad, ubicacion, precioCompra, precioVenta });
+          await productoRepo.update(id, {
+            cantidad,
+            ubicacion,
+            precioCompra,
+            precioVenta,
+          });
         } catch (error: any) {
           throw new BadRequestException({
             message: 'Error al actualizar la montura: ' + error.message,
@@ -951,9 +1013,15 @@ export class ProductosService {
 
       return { message: 'Montura actualizada correctamente' };
     } catch (error: any) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      )
+        throw error;
       throw new InternalServerErrorException({
-        message: 'Ocurrió un error inesperado al actualizar la montura: ' + error.message,
+        message:
+          'Ocurrió un error inesperado al actualizar la montura: ' +
+          error.message,
       });
     }
   }
@@ -968,7 +1036,9 @@ export class ProductosService {
         throw new NotFoundException({ message: 'Producto no encontrado' });
       }
 
-      await this.dataSource.getRepository(Producto).update(id, { activo: false });
+      await this.dataSource
+        .getRepository(Producto)
+        .update(id, { activo: false });
 
       return { message: 'Montura eliminada correctamente' };
     } catch (error: any) {
@@ -986,7 +1056,11 @@ export class ProductosService {
     const worksheet = workbook.worksheets[0];
 
     const noValidarOtrosHeaders = false;
-    const errores = validarExcelInsercion(worksheet, crearMonturasExcelSchema, noValidarOtrosHeaders);
+    const errores = validarExcelInsercion(
+      worksheet,
+      crearMonturasExcelSchema,
+      noValidarOtrosHeaders,
+    );
     if (errores.length > 0) {
       throw new BadRequestException({
         message: `Excel inválido:\n${errores.join('\n')}`,
@@ -1017,7 +1091,8 @@ export class ProductosService {
 
       if (rowSedeId !== targetSedeId) {
         throw new BadRequestException({
-          message: 'Excel inválido: Todas las filas del Excel deben pertenecer a la misma sede destino.',
+          message:
+            'Excel inválido: Todas las filas del Excel deben pertenecer a la misma sede destino.',
         });
       }
 
@@ -1032,9 +1107,15 @@ export class ProductosService {
         material: String(getByHeader(HEADERS_MONTURA_EXCEL.MATERIAL)),
         talla: String(getByHeader(HEADERS_MONTURA_EXCEL.TALLA)),
         color: String(getByHeader(HEADERS_MONTURA_EXCEL.COLOR)),
-        formaFacial: String(getByHeader(HEADERS_MONTURA_EXCEL.FORMA_FACIAL) ?? '') as FormaFacial,
-        sexo: String(getByHeader(HEADERS_MONTURA_EXCEL.SEXO) ?? '') as SexoMontura,
-        clasificacion: String(getByHeader(HEADERS_MONTURA_EXCEL.CLASIFICACION) ?? '') as ClasificacionMonturas,
+        formaFacial: String(
+          getByHeader(HEADERS_MONTURA_EXCEL.FORMA_FACIAL) ?? '',
+        ) as FormaFacial,
+        sexo: String(
+          getByHeader(HEADERS_MONTURA_EXCEL.SEXO) ?? '',
+        ) as SexoMontura,
+        clasificacion: String(
+          getByHeader(HEADERS_MONTURA_EXCEL.CLASIFICACION) ?? '',
+        ) as ClasificacionMonturas,
         cantidad: Number(getByHeader(HEADERS_MONTURA_EXCEL.CANTIDAD) || 0),
         sedeId: rowSedeId,
       });
@@ -1054,7 +1135,7 @@ export class ProductosService {
     return this.dataSource.transaction(async (manager) => {
       const allSedes = await manager.find(Sede);
 
-      // 3. Crear una Montura nueva por cada fila 
+      // 3. Crear una Montura nueva por cada fila
       const monturasCreadas = await manager.save(
         Montura,
         rows.map((r) =>
@@ -1068,11 +1149,11 @@ export class ProductosService {
             formaFacial: r.formaFacial,
             sexo: r.sexo,
             clasificacion: r.clasificacion,
-          })
-        )
+          }),
+        ),
       );
 
-      // Crear Productos para todas las sedes con CANTIDAD 0 PARA OTROS  Y SOLO CANTIDAD REAL PARA LA SEDE QUE VIENE 
+      // Crear Productos para todas las sedes con CANTIDAD 0 PARA OTROS  Y SOLO CANTIDAD REAL PARA LA SEDE QUE VIENE
       // COMO PARAMETRO
       const productosParaGuardar: Producto[] = [];
 
@@ -1086,12 +1167,12 @@ export class ProductosService {
               nombre: r.marca,
               tipo: TipoProducto.MONTURA,
               sedeId: sede.id,
-              cantidad: (sede.id === r.sedeId) ? r.cantidad : 0,
+              cantidad: sede.id === r.sedeId ? r.cantidad : 0,
               ubicacion: '',
               precioCompra: r.precioCompra,
               precioVenta: r.precioVenta,
               monturaId: montura.id,
-            })
+            }),
           );
         }
       }
@@ -1118,7 +1199,7 @@ export class ProductosService {
               cantidadAnterior: 0,
               cantidadMovimiento: prodSaved.cantidad,
               cantidadFinal: prodSaved.cantidad,
-            })
+            }),
           );
         }
       }
@@ -1136,9 +1217,9 @@ export class ProductosService {
     });
   }
 
-
   async obtenerMonturasExcel(sedeId: number) {
-    return this.dataSource.getRepository(Producto)
+    return this.dataSource
+      .getRepository(Producto)
       .createQueryBuilder('producto')
       .innerJoin('producto.montura', 'montura')
       .innerJoin('producto.sede', 'sede')
@@ -1222,9 +1303,13 @@ export class ProductosService {
         material: String(getByHeader(HEADERS_MONTURA_EXCEL.MATERIAL) || ''),
         talla: String(getByHeader(HEADERS_MONTURA_EXCEL.TALLA) || ''),
         color: String(getByHeader(HEADERS_MONTURA_EXCEL.COLOR) || ''),
-        formaFacial: String(getByHeader(HEADERS_MONTURA_EXCEL.FORMA_FACIAL) || ''),
+        formaFacial: String(
+          getByHeader(HEADERS_MONTURA_EXCEL.FORMA_FACIAL) || '',
+        ),
         sexo: String(getByHeader(HEADERS_MONTURA_EXCEL.SEXO) || ''),
-        clasificacion: String(getByHeader(HEADERS_MONTURA_EXCEL.CLASIFICACION) || ''),
+        clasificacion: String(
+          getByHeader(HEADERS_MONTURA_EXCEL.CLASIFICACION) || '',
+        ),
         cantidad: Number(getByHeader(HEADERS_MONTURA_EXCEL.CANTIDAD) || 0),
       });
     });
@@ -1386,14 +1471,16 @@ export class ProductosService {
   async crearAccesorio(datosParaCrearAccesorioDto: DatosParaCrearAccesorioDto) {
     return this.dataSource.transaction(async (manager) => {
       // 1. Crear el registro único en el catálogo de accesorios
-      const accesorio = await manager.save(manager.create(Accesorio, {
-        nombre: datosParaCrearAccesorioDto.nombre,
-        codigoAccesorio: datosParaCrearAccesorioDto.codigoAccesorio,
-        color: datosParaCrearAccesorioDto.color,
-        atributo: datosParaCrearAccesorioDto.atributo,
-        clasificacion: datosParaCrearAccesorioDto.clasificacion ?? '',
-        imagenUrl: datosParaCrearAccesorioDto.imagenUrl,
-      }));
+      const accesorio = await manager.save(
+        manager.create(Accesorio, {
+          nombre: datosParaCrearAccesorioDto.nombre,
+          codigoAccesorio: datosParaCrearAccesorioDto.codigoAccesorio,
+          color: datosParaCrearAccesorioDto.color,
+          atributo: datosParaCrearAccesorioDto.atributo,
+          clasificacion: datosParaCrearAccesorioDto.clasificacion ?? '',
+          imagenUrl: datosParaCrearAccesorioDto.imagenUrl,
+        }),
+      );
 
       // 2. Inicializar stock en todas las sedes (cantidad 0, con los precios base)
       const sedes = await manager.find(Sede);
@@ -1402,16 +1489,22 @@ export class ProductosService {
         manager.create(Producto, {
           nombre: datosParaCrearAccesorioDto.nombre,
           tipo: TipoProducto.ACCESORIO,
-          cantidad: (sede.id === datosParaCrearAccesorioDto.sedeId) ? (Number(datosParaCrearAccesorioDto.cantidad) || 0) : 0,
+          cantidad:
+            sede.id === datosParaCrearAccesorioDto.sedeId
+              ? Number(datosParaCrearAccesorioDto.cantidad) || 0
+              : 0,
           sedeId: sede.id,
           ubicacion: '',
           precioCompra: datosParaCrearAccesorioDto.precioCompra,
           precioVenta: datosParaCrearAccesorioDto.precioVenta,
           accesorioId: accesorio.id,
-        })
+        }),
       );
 
-      const productosGuardados = await manager.save(Producto, productosParaGuardar);
+      const productosGuardados = await manager.save(
+        Producto,
+        productosParaGuardar,
+      );
 
       for (const prodSaved of productosGuardados) {
         if (prodSaved.cantidad > 0) {
@@ -1438,9 +1531,10 @@ export class ProductosService {
     });
   }
 
-  // 
+  //
   async obtenerAccesorios(sedeId: number) {
-    const productos = await this.dataSource.getRepository(Producto)
+    const productos = await this.dataSource
+      .getRepository(Producto)
       .createQueryBuilder('producto')
       .innerJoinAndSelect('producto.accesorio', 'accesorio')
       .innerJoinAndSelect('producto.sede', 'sede')
@@ -1476,8 +1570,14 @@ export class ProductosService {
   }
 
   //* Buscar  accesorio ILIKE ... */
-  async buscarAccesorio(sedeId: number, nombre?: string, limite = 50, desplazamiento = 0) {
-    const queryBuilder = this.dataSource.getRepository(Producto)
+  async buscarAccesorio(
+    sedeId: number,
+    nombre?: string,
+    limite = 50,
+    desplazamiento = 0,
+  ) {
+    const queryBuilder = this.dataSource
+      .getRepository(Producto)
       .createQueryBuilder('producto')
       .innerJoinAndSelect('producto.accesorio', 'accesorio')
       .where('producto.sedeId = :sedeId', { sedeId })
@@ -1527,13 +1627,12 @@ export class ProductosService {
     return { total, accesorios: mappedAccesorios };
   }
 
-
-
   // Busqueda para el inventario de accesorisos
   async obtenerAccesorioPorBusqueda(busqueda: string, sedeId: number) {
     const termino = busqueda?.trim() || '';
 
-    const queryBuilder = this.dataSource.getRepository(Producto)
+    const queryBuilder = this.dataSource
+      .getRepository(Producto)
       .createQueryBuilder('producto')
       .innerJoinAndSelect('producto.accesorio', 'accesorio')
       .where('producto.sedeId = :sedeId', { sedeId })
@@ -1584,7 +1683,10 @@ export class ProductosService {
     };
   }
 
-  async actualizarAccesorio(id: number, updateAccesorioDto: UpdateAccesorioDto) {
+  async actualizarAccesorio(
+    id: number,
+    updateAccesorioDto: UpdateAccesorioDto,
+  ) {
     try {
       await this.dataSource.transaction(async (manager) => {
         const accesorioRepo = manager.getRepository(Accesorio);
@@ -1599,7 +1701,15 @@ export class ProductosService {
           throw new NotFoundException({ message: 'Producto no encontrado' });
         }
 
-        const { activo, ubicacion, cantidad, productoId, precioCompra, precioVenta, ...datosAccesorio } = updateAccesorioDto;
+        const {
+          activo,
+          ubicacion,
+          cantidad,
+          productoId,
+          precioCompra,
+          precioVenta,
+          ...datosAccesorio
+        } = updateAccesorioDto;
 
         try {
           await accesorioRepo.update(producto.accesorio.id, datosAccesorio);
@@ -1619,9 +1729,15 @@ export class ProductosService {
 
       return { message: 'Accesorio actualizado correctamente' };
     } catch (error: any) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      )
+        throw error;
       throw new InternalServerErrorException({
-        message: 'Ocurrió un error inesperado al actualizar el accesorio: ' + error.message,
+        message:
+          'Ocurrió un error inesperado al actualizar el accesorio: ' +
+          error.message,
       });
     }
   }
@@ -1656,7 +1772,10 @@ export class ProductosService {
     await workbook.xlsx.load(excelBuffer);
     const worksheet = workbook.worksheets[0];
 
-    const errores = validarExcelInsercion(worksheet, crearAccesoriosExcelSchema);
+    const errores = validarExcelInsercion(
+      worksheet,
+      crearAccesoriosExcelSchema,
+    );
     if (errores.length > 0) {
       throw new BadRequestException({
         message: `Excel inválido:\n${errores.join('\n')}`,
@@ -1682,9 +1801,13 @@ export class ProductosService {
         return row.getCell(index + 1).value;
       };
 
-      const tipo = String(getByHeader(HEADERS_ACCESORIO_EXCEL.TIPO) ?? '').trim().toUpperCase();
+      const tipo = String(getByHeader(HEADERS_ACCESORIO_EXCEL.TIPO) ?? '')
+        .trim()
+        .toUpperCase();
       if (tipo !== TipoProducto.ACCESORIO) {
-        erroresTipo.push(`Fila ${rowNumber}: El campo TIPO debe ser "${TipoProducto.ACCESORIO}" (se encontró "${tipo}")`);
+        erroresTipo.push(
+          `Fila ${rowNumber}: El campo TIPO debe ser "${TipoProducto.ACCESORIO}" (se encontró "${tipo}")`,
+        );
       }
 
       const rowSedeId = Number(getByHeader(HEADERS_ACCESORIO_EXCEL.SEDE) || 0);
@@ -1693,17 +1816,22 @@ export class ProductosService {
 
       if (rowSedeId !== targetSedeId) {
         throw new BadRequestException({
-          message: 'Excel inválido: Todas las filas del Excel deben pertenecer a la misma sede.',
+          message:
+            'Excel inválido: Todas las filas del Excel deben pertenecer a la misma sede.',
         });
       }
 
       rows.push({
         codigoAccesorio: String(getByHeader(HEADERS_ACCESORIO_EXCEL.CODIGO)),
         nombre: String(getByHeader(HEADERS_ACCESORIO_EXCEL.NOMBRE)),
-        precioCompra: Number(getByHeader(HEADERS_ACCESORIO_EXCEL.PRECIO_COMPRA)),
+        precioCompra: Number(
+          getByHeader(HEADERS_ACCESORIO_EXCEL.PRECIO_COMPRA),
+        ),
         precioVenta: Number(getByHeader(HEADERS_ACCESORIO_EXCEL.PRECIO_VENTA)),
         color: String(getByHeader(HEADERS_ACCESORIO_EXCEL.COLOR)),
-        clasificacion: String(getByHeader(HEADERS_ACCESORIO_EXCEL.CLASIFICACION) ?? '') as ClasificacionAccesorios,
+        clasificacion: String(
+          getByHeader(HEADERS_ACCESORIO_EXCEL.CLASIFICACION) ?? '',
+        ) as ClasificacionAccesorios,
         cantidad: Number(getByHeader(HEADERS_ACCESORIO_EXCEL.CANTIDAD) || 0),
         sedeId: rowSedeId,
       });
@@ -1737,8 +1865,8 @@ export class ProductosService {
             nombre: r.nombre,
             color: r.color,
             clasificacion: r.clasificacion,
-          })
-        )
+          }),
+        ),
       );
 
       // 2. Crear Productos para todas las sedes con cantidad 0 y mismos precios
@@ -1754,17 +1882,20 @@ export class ProductosService {
               nombre: r.nombre,
               tipo: TipoProducto.ACCESORIO,
               sedeId: sede.id,
-              cantidad: (sede.id === r.sedeId) ? r.cantidad : 0,
+              cantidad: sede.id === r.sedeId ? r.cantidad : 0,
               ubicacion: '',
               precioCompra: r.precioCompra,
               precioVenta: r.precioVenta,
               accesorioId: accesorio.id,
-            })
+            }),
           );
         }
       }
 
-      const productosGuardados = await manager.save(Producto, productosParaGuardar);
+      const productosGuardados = await manager.save(
+        Producto,
+        productosParaGuardar,
+      );
 
       for (const prodSaved of productosGuardados) {
         if (prodSaved.cantidad > 0) {
@@ -1789,7 +1920,8 @@ export class ProductosService {
   }
 
   async obtenerAccesoriosExcel(sedeId: number) {
-    return this.dataSource.getRepository(Producto)
+    return this.dataSource
+      .getRepository(Producto)
       .createQueryBuilder('producto')
       .innerJoin('producto.accesorio', 'accesorio')
       .innerJoin('producto.sede', 'sede')
@@ -1849,7 +1981,9 @@ export class ProductosService {
 
       rows.push({
         productoId: Number(getByHeader(HEADERS_ACCESORIO_EXCEL.PRODUCT_ID)),
-        codigoAccesorio: String(getByHeader(HEADERS_ACCESORIO_EXCEL.CODIGO) || ''),
+        codigoAccesorio: String(
+          getByHeader(HEADERS_ACCESORIO_EXCEL.CODIGO) || '',
+        ),
         nombre: String(getByHeader(HEADERS_ACCESORIO_EXCEL.NOMBRE) || ''),
         precioCompra: Number(
           getByHeader(HEADERS_ACCESORIO_EXCEL.PRECIO_COMPRA) || 0,
@@ -1858,7 +1992,9 @@ export class ProductosService {
           getByHeader(HEADERS_ACCESORIO_EXCEL.PRECIO_VENTA) || 0,
         ),
         color: String(getByHeader(HEADERS_ACCESORIO_EXCEL.COLOR) || ''),
-        clasificacion: String(getByHeader(HEADERS_ACCESORIO_EXCEL.CLASIFICACION) || ''),
+        clasificacion: String(
+          getByHeader(HEADERS_ACCESORIO_EXCEL.CLASIFICACION) || '',
+        ),
         cantidad: Number(getByHeader(HEADERS_ACCESORIO_EXCEL.CANTIDAD) || 0),
       });
     });
@@ -1866,7 +2002,9 @@ export class ProductosService {
     return this.actualizarStockAccesoriosMasivo(rows);
   }
 
-  private async actualizarStockAccesoriosMasivo(rows: FilaExcelEditarAccesorio[]) {
+  private async actualizarStockAccesoriosMasivo(
+    rows: FilaExcelEditarAccesorio[],
+  ) {
     return this.dataSource.transaction(async (manager) => {
       if (rows.length === 0) {
         throw new BadRequestException({
@@ -1883,7 +2021,9 @@ export class ProductosService {
       });
 
       const productoMap = new Map(productosDB.map((p) => [p.id, p]));
-      const productosFaltantes = productoIds.filter((id) => !productoMap.has(id));
+      const productosFaltantes = productoIds.filter(
+        (id) => !productoMap.has(id),
+      );
 
       if (productosFaltantes.length > 0) {
         throw new BadRequestException({
@@ -1978,35 +2118,51 @@ export class ProductosService {
   }
 
   async obtenerStockOtrasSedes(productoId: number) {
-    const productoActual = await this.dataSource.getRepository(Producto).findOne({
-      where: { id: productoId },
-      select: ['id', 'sedeId', 'tipo', 'monturaId', 'accesorioId'],
-    });
+    const productoActual = await this.dataSource
+      .getRepository(Producto)
+      .findOne({
+        where: { id: productoId },
+        select: ['id', 'sedeId', 'tipo', 'monturaId', 'accesorioId'],
+      });
 
     if (!productoActual) {
-      throw new NotFoundException({ message: `Producto con ID ${productoId} no encontrado` });
+      throw new NotFoundException({
+        message: `Producto con ID ${productoId} no encontrado`,
+      });
     }
 
     const esMontura = productoActual.tipo === TipoProducto.MONTURA;
-    const modeloId = esMontura ? productoActual.monturaId : productoActual.accesorioId;
+    const modeloId = esMontura
+      ? productoActual.monturaId
+      : productoActual.accesorioId;
 
     if (!modeloId) {
       return [];
     }
 
-    const productosOtrasSedes = await this.dataSource.getRepository(Producto).find({
-      where: esMontura
-        ? { monturaId: modeloId, sedeId: Not(productoActual.sedeId), activo: true }
-        : { accesorioId: modeloId, sedeId: Not(productoActual.sedeId), activo: true },
-      relations: ['sede'],
-      select: {
-        id: true,
-        sedeId: true,
-        cantidad: true,
-        ubicacion: true,
-        sede: { id: true, nombre: true },
-      },
-    });
+    const productosOtrasSedes = await this.dataSource
+      .getRepository(Producto)
+      .find({
+        where: esMontura
+          ? {
+              monturaId: modeloId,
+              sedeId: Not(productoActual.sedeId),
+              activo: true,
+            }
+          : {
+              accesorioId: modeloId,
+              sedeId: Not(productoActual.sedeId),
+              activo: true,
+            },
+        relations: ['sede'],
+        select: {
+          id: true,
+          sedeId: true,
+          cantidad: true,
+          ubicacion: true,
+          sede: { id: true, nombre: true },
+        },
+      });
 
     return productosOtrasSedes.map((p) => ({
       productoId: p.id,
@@ -2088,22 +2244,17 @@ export class ProductosService {
         .createQueryBuilder('s')
         .leftJoinAndSelect('s.lente', 'l')
         .where('s.sedeId = :sedeId', { sedeId: Number(sedeId) });
-      console.log(partes, ' ARTES')
+      console.log(partes, ' ARTES');
 
-      // Si alguno es 0.00 va como NULL 
+      // Si alguno es 0.00 va como NULL
       // Para neutro tomaria ambos nulos genial ..
       if (partes.length >= 2) {
-        const num1 = partes[0]
-        const num2 = partes[1]
-        const esfCond = (num1 === '0')
-          ? 's.esf IS NULL'
-          : 's.esf = :num1';
-        const cylCond = (num2 === '0')
-          ? 's.cyl IS NULL'
-          : 's.cyl = :num2';
+        const num1 = partes[0];
+        const num2 = partes[1];
+        const esfCond = num1 === '0' ? 's.esf IS NULL' : 's.esf = :num1';
+        const cylCond = num2 === '0' ? 's.cyl IS NULL' : 's.cyl = :num2';
         qb.andWhere(`${esfCond} AND ${cylCond}`, { num1, num2 });
       }
-
 
       const stocks = await qb
         .orderBy('l.marca', 'ASC')
@@ -2111,7 +2262,15 @@ export class ProductosService {
         .addOrderBy('s.cyl', 'ASC')
         .getMany();
 
-      console.log('STOCKS DIRECTOS DE BD:', stocks.map(s => ({ id: s.id, esf: s.esf, cyl: s.cyl, marca: s.lente?.marca })));
+      console.log(
+        'STOCKS DIRECTOS DE BD:',
+        stocks.map((s) => ({
+          id: s.id,
+          esf: s.esf,
+          cyl: s.cyl,
+          marca: s.lente?.marca,
+        })),
+      );
 
       return stocks.map((s) => ({
         id: s.id,
