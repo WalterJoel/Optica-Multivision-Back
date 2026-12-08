@@ -62,6 +62,10 @@ export class Producto {
   @Column({ name: 'fecha_inventario', type: 'timestamptz', nullable: true })
   fechaInventario: Date;
 
+  // Stock antes de inventario del día
+  @Column('int', { name: 'stock_antes_inventario', nullable: true })
+  stockAntesInventario: number;
+
   //Relations
 
   @ManyToOne(() => Sede)

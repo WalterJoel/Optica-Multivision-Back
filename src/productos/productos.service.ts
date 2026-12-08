@@ -189,15 +189,39 @@ export class ProductosService {
     try {
       const productoRepo = queryRunner.manager.getRepository(Producto);
 
-      for (const item of dto.items) {
+      // Inicio del día Perú
+      const hoy = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Lima',
+      }).format(new Date());
+      const inicioHoy = new Date(`${hoy}T00:00:00.000-05:00`);
+
+      // Ordenar por productoId para bloquear siempre en el mismo orden (evita deadlocks)
+      const items = [...dto.items].sort((a, b) => a.productoId - b.productoId);
+
+      for (const item of items) {
         const producto = await productoRepo.findOne({
           where: { id: item.productoId },
+          lock: { mode: 'pessimistic_write' },
         });
 
         if (!producto) continue;
 
         const cantidadAnterior = Number(producto.cantidad) || 0;
-        const nuevaCantidad = Number(item.cantidad) || 0;
+        const cantidadIngresada = Number(item.cantidad) || 0;
+
+        // Guardar snapshot solo primer conteo
+        const primeraVezHoy =
+          !producto.fechaInventario ||
+          new Date(producto.fechaInventario) < inicioHoy;
+        if (primeraVezHoy) {
+          producto.stockAntesInventario = cantidadAnterior;
+        }
+
+        // Si ya se inventarió hoy, se SUMA lo ingresado (conteo progresivo).
+        // Si es el primer conteo del día, se toma el valor ingresado.
+        const nuevaCantidad = primeraVezHoy
+          ? cantidadIngresada
+          : cantidadAnterior + cantidadIngresada;
 
         producto.cantidad = nuevaCantidad;
         producto.updatedAt = new Date();
@@ -288,6 +312,7 @@ export class ProductosService {
         new Date(fecha) < inicioManana;
 
       const esMontura = tipoProducto.toLowerCase() === 'montura';
+      const stockInicial = inventariadoHoy ? producto.stockAntesInventario : null;
 
       return {
         sedeId: producto.sedeId,
@@ -296,6 +321,11 @@ export class ProductosService {
 
         // Datos comunes
         stock: producto.cantidad,
+        stockInicial,
+        diferencia:
+          stockInicial != null
+            ? Number(producto.cantidad) - Number(stockInicial)
+            : null,
         fechaInventario: producto.fechaInventario,
         estadoInventario: inventariadoHoy
           ? EstadoInventario.INVENTARIADO
@@ -805,6 +835,13 @@ export class ProductosService {
   }
 
   private mapProductoAMontura(p: Producto) {
+    const hoy = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Lima',
+    }).format(new Date());
+    const inicioHoy = new Date(`${hoy}T00:00:00.000-05:00`);
+    const inventariadoHoy =
+      p.fechaInventario != null && new Date(p.fechaInventario) >= inicioHoy;
+
     return {
       id: p.id,
       monturaId: p.montura?.id || p.monturaId,
@@ -825,6 +862,9 @@ export class ProductosService {
         id: p.id,
         sedeId: p.sedeId,
         cantidad: p.cantidad,
+        stockAntesInventario: inventariadoHoy
+          ? p.stockAntesInventario
+          : p.cantidad,
         ubicacion: p.ubicacion,
         activo: p.activo,
         createdAt: p.createdAt,
@@ -964,6 +1004,7 @@ export class ProductosService {
       stock: {
         id: producto.id,
         cantidad: producto.cantidad,
+        stockAntesInventario: producto.stockAntesInventario,
         ubicacion: producto.ubicacion || '',
         updateAt: producto.updatedAt
           ? producto.updatedAt.toISOString()
@@ -1675,6 +1716,7 @@ export class ProductosService {
       stock: {
         id: producto.id,
         cantidad: producto.cantidad,
+        stockAntesInventario: producto.stockAntesInventario,
         ubicacion: producto.ubicacion || '',
         updateAt: producto.updatedAt
           ? producto.updatedAt.toISOString()
