@@ -460,7 +460,7 @@ export class TrasladosService {
       .orderBy('t.createdAt', 'DESC')
       .addOrderBy('lente.marca', 'ASC')
       .addOrderBy('stock.matrix', 'ASC')
-      .addOrderBy('stock.orden', 'ASC');
+      .addOrderBy('stock.ordenVisual', 'ASC');
 
     if (query.sedeProveedoraId) {
       qb.andWhere('t.sedeProveedoraId = :sedeProveedoraId', {

@@ -47,6 +47,10 @@ export class Stock {
   @Column('int') // Para las queries en orden de combinaciones
   orden: number;
 
+  // Orden visual pedido por dueño(orden raul)
+  @Column({ name: 'orden_visual', type: 'int' })
+  ordenVisual: number;
+
   @Column('decimal', { precision: 5, scale: 2, nullable: true })
   esf: number | null;
 

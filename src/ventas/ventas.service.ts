@@ -496,7 +496,6 @@ export class VentasService {
           'l.marca AS marca',
           'l.material AS material',
           's.matrix AS matrix',
-          's.orden AS orden',
           'SUM(vp.cantidad) AS cantidad',
           's.esf AS sph',
           's.cyl AS cyl',
@@ -506,12 +505,12 @@ export class VentasService {
         .addGroupBy('l.marca')
         .addGroupBy('l.material')
         .addGroupBy('s.matrix')
-        .addGroupBy('s.orden')
+        .addGroupBy('s.ordenVisual')
         .addGroupBy('s.esf')
         .addGroupBy('s.cyl')
         .orderBy('l.marca', 'ASC')
         .addOrderBy('s.matrix', 'ASC')
-        .addOrderBy('s.orden', 'ASC');
+        .addOrderBy('s.ordenVisual', 'ASC');
 
       const raw = await qb.getRawMany();
       return raw.map((r) => ({
@@ -519,7 +518,6 @@ export class VentasService {
         id: Number(r.id),
         stockId: Number(r.stockId),
         lenteId: Number(r.lenteId),
-        orden: Number(r.orden),
         cantidad: Number(r.cantidad),
         sph: r.sph !== null ? Number(r.sph) : 0,
         cyl: r.cyl !== null ? Number(r.cyl) : 0,
